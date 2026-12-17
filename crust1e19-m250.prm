@@ -1,0 +1,192 @@
+# final3 = final1 (C_1 = 1e19 Pa s) with ONE change:
+# the C_1 field now converts to normal mantle below ~250 km
+# (phase transition at 250 km, width 25 km), as requested by A. Grima (2026-11-23).
+# Everything else is identical to andes_FSp_final1.prm.
+
+set Dimension                              = 2
+set Pressure normalization                 = surface
+set Use years instead of seconds           = true
+set End time                               = 60e6
+set Output directory                       = /mnt/home/3160334l/scratch/andes_FSp_final3
+set Resume computation                     = auto
+
+set Surface pressure                       = 0
+set Adiabatic surface temperature          = 1573
+
+### SOLVER & TIME STEP
+set Nonlinear solver scheme                = single Advection, iterated Stokes
+set Nonlinear solver tolerance             = 1.0e-3
+set Max nonlinear iterations               = 1000
+set CFL number                             = 0.2
+set Maximum first time step                = 1e2
+set Maximum relative increase in time step = 20
+set Maximum time step                      = 2e3
+
+subsection Solver parameters
+  subsection Stokes solver parameters
+    set Linear solver tolerance            = 1.0e-4
+    set Number of cheap Stokes solver steps = 5000
+  end
+  set Temperature solver tolerance         = 1e-11
+  set Composition solver tolerance         = 1e-12
+end
+
+subsection Discretization
+  set Temperature polynomial degree       = 2
+  set Composition polynomial degree       = 4
+  set Stokes velocity polynomial degree   = 2
+end
+
+subsection Geometry model
+  set Model name = box
+  subsection Box
+    set X repetitions = 5
+    set X extent = 6000e3
+    set Y extent = 2000e3
+  end
+end
+
+subsection Mesh refinement
+  set Initial global refinement                = 7
+  set Initial adaptive refinement              = 2
+  set Time steps between mesh refinement       = 3
+  set Refinement fraction                      = 0.25
+  set Coarsening fraction                      = 0.35
+  set Strategy                                 = viscosity, composition threshold, temperature, minimum refinement function, composition
+  set Refinement criteria scaling factors      = 1, 1, 1.5, 1, 1
+  set Refinement criteria merge operation      = max
+  set Run postprocessors on initial refinement = false
+
+  subsection Composition threshold
+    set Compositional field thresholds         = 0.25, 0.1, 0.1
+  end
+
+  subsection Minimum refinement function
+    set Coordinate system = cartesian
+    set Variable names = x, y
+    set Function constants = ymax=2000.0e3, lith=50.0e3
+    set Function expression = (((ymax-y) < lith) ? 8 : 0)
+  end
+end
+
+subsection Initial temperature model
+  set List of model names = ascii data
+  subsection Ascii data model
+    set Data directory = /mnt/home/3160334l/aspect_project/inputs
+    set Data file name = tem_andes.txt
+  end
+end
+
+subsection Compositional fields
+  set Number of fields = 3
+end
+
+subsection Initial composition model
+  set List of model names = ascii data
+  subsection Ascii data model
+    set Data directory = /mnt/home/3160334l/aspect_project/inputs
+    set Data file name = com_andes.txt
+  end
+end
+
+subsection Boundary temperature model
+  set List of model names = box
+  set Fixed temperature boundary indicators = top, bottom
+  subsection Box
+    set Bottom temperature = 1573
+    set Top temperature = 273
+  end
+end
+
+subsection Boundary velocity model
+    set Tangential velocity boundary indicators = left, right, bottom, top
+end
+
+subsection Material model
+  set Material averaging = geometric average
+  set Model name = visco plastic
+
+  subsection Visco Plastic
+    set Reference temperature = 1573
+    set Adiabat temperature gradient for viscosity = 9.24e-09
+    set Minimum strain rate   = 1.e-20
+
+    set Use adiabatic pressure in creep viscosity = false
+
+    set Minimum viscosity     = background:1.0e18, C_1:0.995e19|1.0e18|1.0e18, C_2:1.0e22, C_3:1.0e24
+    set Maximum viscosity     = background:2.5e23, C_1:1.005e19|2.5e23|2.5e23, C_2:2.5e23, C_3:2.5e24
+
+    set Thermal diffusivities = 1.e-6
+    set Heat capacities       = 750., 750., 750., 750.
+    set Densities             = background:3300, C_1:3175|3300|3300, C_2:3150, C_3:3150
+    set Thermal expansivities = 3e-5, 3e-5, 3e-5, 3e-5
+    set Viscous flow law = composite
+
+    set Phase transition depths = background:660e3, C_1:250e3|660e3, C_2:660e3, C_3:660e3
+    set Phase transition widths = background:0, C_1:25e3|0, C_2:0, C_3:0
+    set Phase transition temperatures = background:1573, C_1:1573|1573, C_2:1573, C_3:1573
+    set Phase transition Clapeyron slopes = background:0, C_1:0|0, C_2:0, C_3:0
+
+    set Prefactors for dislocation creep          = background:7.51213e-16|1e-80, C_1:7.51213e-16|7.51213e-16|1e-80, C_2:7.51213e-16|1e-80, C_3:7.51213e-16|1e-80
+    set Stress exponents for dislocation creep    = 3.5, 3.5, 3.5, 3.5
+    set Activation energies for dislocation creep = 540.e3, 540.e3, 540.e3, 540.e3
+    set Activation volumes for dislocation creep  = 12e-6, 12e-6, 12e-6, 12e-6
+
+    set Prefactors for diffusion creep            = background:5.1e-11|2.8925e-13, C_1:5.1e-11|5.1e-11|2.8925e-13, C_2:5.1e-11|2.8925e-13, C_3:5.1e-11|2.8925e-13
+    set Stress exponents for diffusion creep      = 1, 1, 1, 1
+    set Grain size exponents for diffusion creep  = 0, 0, 0, 0
+    set Activation energies for diffusion creep   = 300.e3, 300.e3, 300.e3, 300.e3
+    set Activation volumes for diffusion creep    = background:4.e-6|2.5e-6, C_1:4.e-6|4.e-6|2.5e-6, C_2:4.e-6|2.5e-6, C_3:4.e-6|2.5e-6
+
+    set Yield mechanism         = drucker
+    set Angles of internal friction = 36.86989765, 36.86989765, 36.86989765, 36.86989765
+    set Cohesions               = background:75.e6, C_1:1.25e9|75.e6|75.e6, C_2:75.e6, C_3:75.e6
+    set Maximum yield stress    = background:0.5e9, C_1:1.e9|0.5e9|0.5e9, C_2:0.5e9, C_3:0.5e9
+
+    set Prefactors for yield stress = background:0.15, C_1:1.e9|0.15|0.15, C_2:0.15, C_3:0.15
+
+    set Viscosity averaging scheme = geometric
+  end
+end
+
+subsection Gravity model
+  set Model name = vertical
+  subsection Vertical
+    set Magnitude = 9.81
+  end
+end
+
+subsection Formulation
+  set Formulation = Boussinesq approximation
+end
+
+# 老师指定的最终后处理模块
+subsection Postprocess
+  set List of postprocessors = visualization, dynamic topography, velocity statistics
+
+  subsection Visualization
+    set List of output variables = material properties, strain rate, stress, shear stress, named additional outputs, surface dynamic topography
+    set Time between graphical output = 100e3
+    set Output format                 = vtu
+    set Number of grouped files       = 0
+    set Interpolate output            = true
+
+    subsection Material properties
+      set List of material properties = density, viscosity
+    end
+  end
+
+  subsection Dynamic topography
+    set Density above  = 0
+    set Output surface = true
+    set Output bottom  = false
+  end
+end
+
+subsection Checkpointing
+  set Time between checkpoint = 3600
+end
+
+subsection Termination criteria
+  set Checkpoint on termination = true
+end
